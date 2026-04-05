@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusRAG | Inteligência Científica Local</title>
+    
+    <!-- Bibliotecas Externas -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-deep: #050505;
+            --bg-card: rgba(23, 23, 23, 0.6);
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --accent-glow: rgba(16, 185, 129, 0.2);
+            --text-primary: #f9fafb;
+            --text-secondary: #9ca3af;
+            --danger: #ef4444;
+            --border: rgba(255, 255, 255, 0.1);
+            --glass-blur: blur(16px);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+        body { 
+            background: var(--bg-deep);
+            background-image: radial-gradient(circle at 50% -20%, #111827 0%, #050505 100%);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 1rem 2rem; 
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: var(--glass-blur);
+            border-bottom: 1px solid var(--border);
+            z-index: 100;
+        }
+
+        .logo { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.25rem; color: var(--accent); letter-spacing: -0.5px;}
+        .status-badge { font-size: 0.75rem; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: rgba(0,0,0,0.4); display: flex; align-items: center; gap: 8px; font-weight: 500;}
+
+        main { 
+            display: grid; 
+            grid-template-columns: 340px 1fr 320px; 
+            height: calc(100vh - 70px); /* Ajustado pro header */
+            padding: 1.5rem;
+            gap: 1.5rem;
+        }
+
+        .panel { 
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            background: rgba(255,255,255,0.02);
+        }
+
+        .scroll-content { padding: 1.25rem; flex: 1; overflow-y: auto; }
+
+        .input-group { margin-bottom: 1.5rem; }
+        label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 8px; }
+        
+        select, textarea {
+            width: 100%;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: white;
+            padding: 12px;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+            resize: vertical;
+        }
+
+        select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-glow); }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px var(--accent-glow);
+            width: 100%;
+        }
+
+        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); background: var(--accent-hover); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; filter: grayscale(1); }
+
+        #dropzone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 2rem 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: 0.3s;
+            background: rgba(0,0,0,0.2);
+        }
+        #dropzone:hover { border-color: var(--accent); color: var(--text-primary); background: rgba(16, 185, 129, 0.05); }
+
+        .pdf-item {
+            background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 0.8rem; border: 1px solid var(--border);
+        }
+
+        .report-view {
+            padding: 2rem 3rem;
+            line-height: 1.7;
+            font-size: 1.05rem;
+            color: #d1d5db;
+        }
+        .report-view h1, .report-view h2, .report-view h3 { color: #fff; margin: 2rem 0 1rem 0; font-weight: 600; }
+        .report-view h1 { font-size: 1.8rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; margin-top: 0; }
+        .report-view h2 { font-size: 1.4rem; color: var(--accent); }
+        .report-view p { margin-bottom: 1.2rem; }
+        .report-view ul, .report-view ol { margin-bottom: 1.2rem; padding-left: 1.5rem; }
+        .report-view li { margin-bottom: 0.5rem; }
+        .report-view blockquote { border-left: 4px solid var(--accent); padding: 1rem 1.5rem; background: rgba(16, 185, 129, 0.05); border-radius: 0 8px 8px 0; font-style: italic; margin-bottom: 1.2rem; }
+        .report-view strong { color: #fff; }
+
+        .console {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            background: #000;
+            padding: 1.25rem;
+            height: 100%;
+            overflow-y: auto;
+            border-top: 1px solid var(--border);
+        }
+        .log-entry { margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px; }
+        .log-time { color: #6b7280; margin-right: 8px; }
+        .log-sys { color: var(--accent); }
+        .log-err { color: var(--danger); }
+
+        .progress-wrapper { height: 6px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 12px 0 6px 0; display: none; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s ease; box-shadow: 0 0 10px var(--accent); }
+
+        @keyframes spin { from {transform: rotate(0deg);} to {transform: rotate(360deg);} }
+        .spin { animation: spin 1.5s linear infinite; display: inline-block; }
+
+        /* Responsividade */
+        @media (max-width: 1200px) {
+            main { grid-template-columns: 300px 1fr; }
+            main > aside:last-child { display: none; } /* Esconde logs em telas médias */
+        }
+        @media (max-width: 850px) {
+            body { height: auto; overflow-y: auto; }
+            main { grid-template-columns: 1fr; display: flex; flex-direction: column; height: auto; }
+            .panel { min-height: 500px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i data-lucide="microscope"></i> NexusRAG
+        </div>
+        <div id="gpu-status" class="status-badge">
+            <span id="status-dot" style="width: 10px; height: 10px; background: #6b7280; border-radius: 50%;"></span>
+            <span id="status-text">Analisando Hardware...</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- Painel de Controle -->
+        <aside class="panel">
+            <div class="panel-header"><i data-lucide="sliders-horizontal" size="18"></i> Controle de Pesquisa</div>
+            <div class="scroll-content">
+                <div class="input-group">
+                    <label>Motor de Inferência (LLM)</label>
+                    <select id="model-select">
+                        <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B (Recomendado - Mais Rápido)</option>
+                        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B (Foco em Lógica)</option>
+                        <option value="Llama-3.1-8B-Instruct-q4f32_1-MLC">Llama 3.1 8B (Apenas GPUs Potentes - 8GB+ VRAM)</option>
+                    </select>
+                    <div class="progress-wrapper" id="prog-wrap">
+                        <div class="progress-fill" id="prog-fill"></div>
+                    </div>
+                    <p id="prog-text" style="font-size: 0.75rem; color: var(--accent); margin-top: 5px; font-weight: 500;"></p>
+                </div>
+
+                <div class="input-group">
+                    <label>Tese ou Pergunta Científica</label>
+                    <textarea id="search-query" rows="4" placeholder="Ex: Quais são os impactos do aquecimento global na biodiversidade marinha documentados recentemente?"></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label>Base de Conhecimento Local (PDFs)</label>
+                    <div id="dropzone">
+                        <i data-lucide="file-up" size="28" style="margin-bottom: 12px; color: var(--accent)"></i>
+                        <div style="font-size: 0.85rem; font-weight: 500;">Clique ou arraste PDFs aqui</div>
+                        <div style="font-size: 0.7rem; margin-top: 5px; opacity: 0.7">Opcional para análise cruzada</div>
+                    </div>
+                    <input type="file" id="file-input" accept="application/pdf" multiple style="display: none;">
+                    <div id="pdf-list" style="margin-top: 15px; display: flex; flex-direction: column; gap: 8px;"></div>
+                </div>
+
+                <button id="btn-research" class="btn-primary">
+                    <i data-lucide="sparkles"></i> Iniciar Síntese
+                </button>
+            </div>
+        </aside>
+
+        <!-- Painel de Resultados -->
+        <section class="panel">
+            <div class="panel-header"><i data-lucide="book-open" size="18"></i> Relatório Científico</div>
+            <div class="scroll-content report-view" id="result-area">
+                <div style="text-align: center; margin-top: 25%; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                    <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 50%; margin-bottom: 1.5rem;">
+                        <i data-lucide="flask-conical" size="48" style="color: var(--accent); opacity: 0.8;"></i>
+                    </div>
+                    <h3 style="color: white; margin-bottom: 8px;">Pronto para Pesquisar</h3>
+                    <p style="font-size: 0.95rem; max-width: 400px;">Configure os parâmetros ao lado e inicie a síntese. Os dados processados nunca saem do seu dispositivo.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Painel de Logs -->
+        <aside class="panel">
+            <div class="panel-header"><i data-lucide="terminal-square" size="18"></i> Terminal do Sistema</div>
+            <div class="console" id="console-logs"></div>
+        </aside>
+    </main>
+
+    <script type="module">
+        import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+        
+        lucide.createIcons();
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        const DOM = {
+            query: document.getElementById('search-query'),
+            btn: document.getElementById('btn-research'),
+            logs: document.getElementById('console-logs'),
+            result: document.getElementById('result-area'),
+            dropzone: document.getElementById('dropzone'),
+            fileInput: document.getElementById('file-input'),
+            pdfList: document.getElementById('pdf-list'),
+            modelSelect: document.getElementById('model-select'),
+            progWrap: document.getElementById('prog-wrap'),
+            progFill: document.getElementById('prog-fill'),
+            progText: document.getElementById('prog-text'),
+            gpuStatus: document.getElementById('gpu-status'),
+            statusDot: document.getElementById('status-dot'),
+            statusText: document.getElementById('status-text')
+        };
+
+        let engine = null;
+        let localDocs = [];
+        let hasWebGPU = false;
+
+        // Verifica suporte WebGPU na inicialização
+        async function checkHardware() {
+            if (!navigator.gpu) {
+                DOM.statusDot.style.background = 'var(--danger)';
+                DOM.statusText.innerText = "WebGPU Não Suportado";
+                sysLog("AVISO: Seu navegador não suporta WebGPU. A inferência local não funcionará.", "error");
+                DOM.btn.disabled = true;
+                DOM.btn.innerHTML = '<i data-lucide="alert-triangle"></i> Navegador Incompatível';
+                lucide.createIcons();
+            } else {
+                hasWebGPU = true;
+                DOM.statusDot.style.background = '#eab308'; // Amarelo (Aguardando)
+                DOM.statusText.innerText = "Hardware Compatível (Pronto)";
+                sysLog("WebGPU detectado. Sistema pronto para inicialização.");
+            }
+        }
+        checkHardware();
+
+        function sysLog(msg, type = 'sys') {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            const colorClass = type === 'error' ? 'log-err' : 'log-sys';
+            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="${colorClass}">${msg}</span>`;
+            DOM.logs.appendChild(div);
+            DOM.logs.scrollTop = DOM.logs.scrollHeight;
+        }
+
+        // --- MANUSEIO DE PDFs ---
+        DOM.dropzone.onclick = () => DOM.fileInput.click();
+        
+        // Suporte a Drag and Drop
+        DOM.dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            DOM.dropzone.style.borderColor = "var(--accent)";
+            DOM.dropzone.style.background = "rgba(16, 185, 129, 0.1)";
+        });
+        DOM.dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            DOM.dropzone.style.borderColor = "var(--border)";
+            DOM.dropzone.style.background = "rgba(0,0,0,0.2)";
+        });
+        DOM.dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            DOM.dropzone.style.borderColor = "var(--border)";
+            DOM.dropzone.style.background = "rgba(0,0,0,0.2)";
+            if(e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
+        });
+        DOM.fileInput.onchange = (e) => handleFiles(e.target.files);
+
+        async function handleFiles(files) {
+            for (let file of files) {
+                if (file.type !== "application/pdf") {
+                    sysLog(`Arquivo ignorado (não é PDF): ${file.name}`, 'error');
+                    continue;
+                }
+                sysLog(`Extraindo texto: ${file.name}`);
+                
+                const item = document.createElement('div');
+                item.className = 'pdf-item';
+                item.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <i data-lucide="file-text" size="14"></i>
+                        <span style="font-weight:500;">${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}</span>
+                    </div>
+                    <span style="color: #eab308; font-size: 0.75rem; font-weight:600;"><i data-lucide="loader-2" class="spin" size="12"></i> Lendo...</span>
+                `;
+                DOM.pdfList.appendChild(item);
+                lucide.createIcons();
+
+                try {
+                    const ab = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({data: ab}).promise;
+                    let text = "";
+                    
+                    // Limita a leitura das primeiras 10 páginas para não travar o navegador
+                    const maxPages = Math.min(pdf.numPages, 10); 
+                    
+                    for (let i = 1; i <= maxPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        text += content.items.map(s => s.str).join(' ') + " ";
+                    }
+                    
+                    // Trunca o texto para caber no contexto do modelo (~2000 caracteres por PDF)
+                    const cleanText = text.replace(/\s+/g, ' ').trim().substring(0, 2000);
+                    
+                    localDocs.push({ title: file.name, content: cleanText });
+                    
+                    const statusSpan = item.lastElementChild;
+                    statusSpan.style.color = 'var(--accent)';
+                    statusSpan.innerHTML = '<i data-lucide="check-circle-2" size="14"></i> Indexado';
+                    sysLog(`PDF Indexado com sucesso: ${file.name} (${cleanText.length} chars)`);
+                    lucide.createIcons();
+                } catch (err) {
+                    sysLog(`Erro PDF (${file.name}): ${err.message}`, 'error');
+                    const statusSpan = item.lastElementChild;
+                    statusSpan.style.color = 'var(--danger)';
+                    statusSpan.innerHTML = '<i data-lucide="x-circle" size="14"></i> Erro';
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        // --- BUSCA ACADÊMICA (OpenAlex) ---
+        async function fetchPapers(query) {
+            sysLog("Consultando base de dados remota (OpenAlex)...");
+            try {
+                // Pega palavras-chave simples para a API
+                const keywords = query.replace(/[^\w\s]/gi, '').split(' ').filter(w => w.length > 3).slice(0, 4).join('+');
+                const res = await fetch(`https://api.openalex.org/works?search=${encodeURIComponent(keywords)}&per-page=3`);
+                
+                if(!res.ok) throw new Error("Falha na API");
+                const data = await res.json();
+                
+                if(data.results.length === 0) {
+                    sysLog("Nenhum artigo encontrado na internet para os termos.");
+                    return [];
+                }
+
+                sysLog(`${data.results.length} artigos acadêmicos encontrados.`);
+                return data.results.map(p => ({
+                    title: p.title || "Título Desconhecido",
+                    content: p.abstract_inverted_index ? reconstruct(p.abstract_inverted_index) : "Resumo indisponível."
+                }));
+            } catch (e) {
+                sysLog(`Erro na busca remota: ${e.message}`, "error");
+                return [];
+            }
+        }
+
+        function reconstruct(idx) {
+            const words = [];
+            for (const [w, pos] of Object.entries(idx)) {
+                pos.forEach(p => words[p] = w);
+            }
+            return words.join(' ');
+        }
+
+        // --- PIPELINE PRINCIPAL (RAG) ---
+        async function runPipeline() {
+            if (!hasWebGPU) {
+                alert("Seu navegador não suporta WebGPU. Use Chrome, Edge ou Brave atualizados no PC.");
+                return;
+            }
+
+            const q = DOM.query.value.trim();
+            if (!q) {
+                sysLog("Tentativa bloqueada: Pergunta vazia.", "error");
+                DOM.query.focus();
+                return;
+            }
+
+            // Estado de UI Carregando
+            DOM.btn.disabled = true;
+            DOM.btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Processando...';
+            DOM.result.innerHTML = `
+                <div style="text-align: center; margin-top: 20%;">
+                    <i data-lucide="cpu" class="spin" size="48" style="color: var(--accent); margin-bottom: 1rem;"></i>
+                    <h3 style="color: white; margin-bottom: 0.5rem;">Construindo Síntese</h3>
+                    <p style="color: var(--text-secondary);">Isso pode levar alguns segundos dependendo do seu hardware.</p>
+                </div>
+            `;
+            lucide.createIcons();
+
+            try {
+                // 1. Carregamento do Modelo (Se necessário)
+                if (!engine) {
+                    sysLog("Baixando e inicializando modelo de IA (isso ocorrerá apenas uma vez)...");
+                    DOM.progWrap.style.display = 'block';
+                    DOM.statusDot.style.background = '#eab308';
+                    DOM.statusText.innerText = "Carregando Modelo...";
+                    
+                    engine = await CreateMLCEngine(DOM.modelSelect.value, {
+                        initProgressCallback: (p) => {
+                            const val = Math.round(p.progress * 100);
+                            DOM.progFill.style.width = `${val}%`;
+                            DOM.progText.innerText = `${p.text}`; // Mostra o texto original da lib (baixando x de y)
+                        }
+                    });
+                    
+                    DOM.progWrap.style.display = 'none';
+                    DOM.progText.innerText = "";
+                    DOM.statusDot.style.background = 'var(--accent)';
+                    DOM.statusText.innerText = "GPU Ativa & Modelo na Memória";
+                    sysLog("Modelo inicializado com sucesso.");
+                }
+
+                // 2. Recuperação de Dados (Retrieval)
+                const webData = await fetchPapers(q);
+                const allSources = [...localDocs, ...webData];
+                
+                let contextText = "";
+                if(allSources.length === 0) {
+                    contextText = "Nenhum contexto externo encontrado. Responda com seu conhecimento base.";
+                } else {
+                    allSources.forEach((d, i) => {
+                        // Limita cada fonte a 800 caracteres para evitar estouro de contexto no LLM
+                        const snippet = d.content.substring(0, 800);
+                        contextText += `\n[FONTE ${i+1}] Título: ${d.title}\nTexto: ${snippet}...\n`;
+                    });
+                }
+
+                // 3. Geração (Generation)
+                sysLog("Iniciando inferência neural...");
+                const systemPrompt = `Você é o NexusRAG, um assistente acadêmico avançado. 
+Sua tarefa é escrever um relatório técnico e direto em Markdown com base no contexto abaixo.
+Estruture o relatório em:
+1. **Introdução/Análise**
+2. **Evidências Principais** (Cite as [FONTE X] fornecidas sempre que possível)
+3. **Conclusão Científica**
+Responda em Português do Brasil de forma clara e objetiva.
+
+CONTEXTO DE PESQUISA:
+${contextText}`;
+
+                const messages = [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: `Pergunta do usuário: ${q}` }
+                ];
+
+                const chunks = await engine.chat.completions.create({ messages, stream: true });
+                
+                let fullText = "";
+                DOM.result.innerHTML = ""; // Limpa a tela de loading
+                
+                // Streaming em tempo real
+                for await (const chunk of chunks) {
+                    fullText += chunk.choices[0]?.delta?.content || "";
+                    // Usa a biblioteca 'marked' para transformar Markdown em HTML em tempo real
+                    DOM.result.innerHTML = marked.parse(fullText);
+                }
+
+                sysLog("Síntese concluída com sucesso.");
+            } catch (err) {
+                sysLog(`Erro Crítico: ${err.message}`, 'error');
+                DOM.result.innerHTML = `
+                    <div style="border: 1px solid var(--danger); background: rgba(239, 68, 68, 0.1); padding: 2rem; border-radius: 12px; margin-top: 2rem;">
+                        <h3 style="color: var(--danger); margin-bottom: 1rem;"><i data-lucide="alert-octagon"></i> Falha no Processamento</h3>
+                        <p>${err.message}</p>
+                        <p style="font-size: 0.85rem; margin-top: 1rem; color: var(--text-secondary);">Dica: Se ocorreu um erro de 'Context Length', tente enviar menos PDFs de uma vez ou limpe a página e tente novamente.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+            } finally {
+                // Restaura o botão
+                DOM.btn.disabled = false;
+                DOM.btn.innerHTML = '<i data-lucide="sparkles"></i> Nova Pesquisa';
+                lucide.createIcons();
+            }
+        }
+
+        DOM.btn.onclick = runPipeline;
+    </script>
+</body>
+</html>
